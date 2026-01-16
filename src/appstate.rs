@@ -1,54 +1,14 @@
 use std::sync::{Arc, RwLock};
 
-use chrono::{DateTime, Utc};
-use serde::Serialize;
-use serde_json::Value;
-
-#[derive(Serialize, Clone)]
-pub struct TodoItem {
-    is_done: bool,
-    name: String,
-    description: String,
-    date_added: DateTime<Utc>,
-}
-
-impl TodoItem {
-    pub(crate) fn try_new(
-        done: Option<&serde_json::Value>,
-        name: Option<&serde_json::Value>,
-        desc: Option<&serde_json::Value>,
-    ) -> Result<Self, String> {
-        let done = match done {
-            Some(Value::Bool(b)) => *b,
-            _ => false,
-        };
-
-        let name = match name {
-            Some(Value::String(s)) => s.clone(),
-            _ => return Err(format!("Cannot parse field `name`")),
-        };
-
-        let description = match desc {
-            Some(Value::String(s)) => s.clone(),
-            _ => return Err(format!("Cannot parse field `description`")),
-        };
-
-        Ok(Self {
-            is_done: done,
-            name,
-            description,
-            date_added: chrono::Utc::now(),
-        })
-    }
-}
+use crate::TodoItem;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub(crate) todo_list: Arc<RwLock<Vec<TodoItem>>>,
+    pub todo_list: Arc<RwLock<Vec<TodoItem>>>,
 }
 
 impl AppState {
-    pub fn add(&mut self, item: TodoItem) -> Result<(), String> {
+    pub fn add_item(&mut self, item: TodoItem) -> Result<(), String> {
         let write = self.todo_list.write();
 
         match write {
@@ -95,6 +55,17 @@ impl AppState {
     pub fn new() -> Self {
         Self {
             todo_list: Arc::new(RwLock::new(vec![])),
+            // authorized: Arc::new(RwLock::new(vec![]))
         }
+    }
+
+    pub fn get(&self, index: usize) -> Result<TodoItem, String> {
+        let read = self
+            .todo_list
+            .read()
+            .map_err(|_| "Cannot obtain lock".to_string())?;
+        read.get(index)
+            .cloned()
+            .ok_or("Index out of range".to_string())
     }
 }
